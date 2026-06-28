@@ -9,7 +9,8 @@ description: >-
   each find up to 15 conversations where teams are hitting non-functional-
   requirement pain (tech debt, outages, scalability, security, maintainability,
   Agile process gaps), then draft a value-first comment for each, merge everything
-  into one ranked report, and post it to Slack with a summary on top. Trigger this
+  into one ranked report, post a summary to Slack, and publish the full report as a
+  Notion sub-page. Trigger this
   even if the user just says "run my prospecting", "today's NFR leads", or "find
   me threads". Built to run on a schedule in Cowork or Claude Code. Uses web search
   and connected tools only — no scripts, no config files, no API keys.
@@ -38,7 +39,8 @@ the networks one at a time in a single pass). The networks:
 
 Give each subagent the **same brief** (below), specialized with that network's
 search recipe. Each returns **up to 15** signals. The orchestrator then dedupes,
-ranks across all networks, assembles the report, and posts it to Slack. Target
+ranks across all networks, assembles the report, posts a summary to Slack, and
+publishes the full report to Notion. Target
 yield is up to ~135 signals/day, but **quality beats volume** — a subagent that
 honestly finds 6 strong signals should return 6, not pad to 15.
 
@@ -145,7 +147,11 @@ buzzwords. **Never lead with the framework.** Don't reuse the same comment acros
 threads — each is bespoke. Don't argue to look smart; add, don't subtract. Don't
 invent experience or stats.
 
-## Assemble, summarize, and deliver to Slack
+## Assemble, summarize, and deliver
+
+The summary goes to **Slack** (seen first, triggers action); the long report goes
+to **Notion** (a clean, persistent, browsable page — better than a chat thread for
+a daily report that runs long).
 
 1. Collect all subagent records. **Dedupe** by URL and near-identical title.
 2. **Rank** across networks by signal strength (taxonomy weight + multi-category
@@ -156,17 +162,26 @@ invent experience or stats.
    today).
 4. Build the **full report**: one section per item — title, link, network, age,
    why-it-matters, engagement, the draft comment, and the mention-here flag.
-5. **Deliver to Slack** (default — Slack's connector can actually send, unlike the
-   Gmail connector which only drafts):
-   - Post the **executive summary** as a Slack message to the user's chosen
-     channel or self-DM via the send-message tool. This is what they read first.
-   - Put the **full report** in a **Slack Canvas** (the create-canvas tool) — a
-     daily report can run long, and a Canvas holds it cleanly where a single chat
-     message would be truncated. Link the Canvas from the summary message.
-   - If Slack isn't connected, fall back to a **Gmail draft** (subject
+5. **Publish the full report to Notion.** Create a **child sub-page** under the
+   existing page **"Signals about NFR"** (TRENDev teamspace) using the
+   create-pages tool with `parent: { page_id:
+   38d1ee3b-16d7-805d-9768-ef25070b41fd }` (URL:
+   https://app.notion.com/p/38d1ee3b16d7805d9768ef25070b41fd). Title it
+   `NFR Prospecting Digest — YYYY-MM-DD`; body is the full ranked report, one
+   section per network. The parent page stays a clean, browsable index of daily
+   digests. Capture the new sub-page's URL to link from Slack.
+6. **Post the executive summary to Slack** via the send-message tool, to the
+   user's chosen channel (default `#nfr-prospecting`) or self-DM. This is what
+   they read first — put a **link to the Notion sub-page at the top**.
+7. **Fallbacks (in order), if Notion isn't connected/available:**
+   - Post the **full report as Slack threaded replies** under the summary message
+     (chunked by network, each within Slack's ~5000-char-per-message limit). Do
+     **not** use a Slack Canvas — it is unavailable on free Slack plans
+     (`not_supported_free_team`).
+   - If Slack itself isn't connected, fall back to a **Gmail draft** (subject
      `NFR Prospecting Digest — DATE`, summary then full report) and tell the user
-     to connect Slack for true hands-off delivery.
-6. **Never auto-post comments.** Drafts are for the user's review and manual
+     to connect Notion + Slack for true hands-off delivery.
+8. **Never auto-post comments.** Drafts are for the user's review and manual
    posting unless they've explicitly approved auto-posting for a specific network
    (X and LinkedIn are always manual).
 
@@ -188,8 +203,10 @@ Set it up one of these ways, with schedule `0 8 * * *` and your timezone:
 repositories you configure; it has no access to files on your laptop. Because this
 skill is directive-only, the simplest path is to **paste the routine prompt below
 directly into the routine** (or push this `SKILL.md` to a small GitHub repo and
-attach it to the routine). Make sure the **Slack connector is enabled** for the
-routine and name the channel or DM you want.
+attach it to the routine). Make sure **both the Slack and Notion connectors are
+enabled** for the routine, name the channel or DM you want, and — since the
+routine can't read this file — include the **Notion page URL** for "Signals about
+NFR" in the prompt so the run knows where to publish the full report.
 
 Ready-to-paste routine prompt:
 
@@ -201,10 +218,14 @@ Ready-to-paste routine prompt:
 > maintainability, growth). For each, draft a value-first comment (3–6 sentences,
 > never lead with the framework, disclose affiliation, one link max; X and
 > LinkedIn are best-effort search-only and marked manual). Dedupe and rank across
-> all networks. Then post to my Slack [#channel-or-DM]: an executive summary
-> message (totals, per-network counts, top 3–5 threads as one-liners, plus any
-> "X/LinkedIn thin today" note), with the full ranked report in a linked Slack
-> Canvas. Never auto-post any comment.
+> all networks. Publish the full ranked report as a new Notion sub-page under
+> "Signals about NFR" (https://app.notion.com/p/38d1ee3b16d7805d9768ef25070b41fd),
+> titled "NFR Prospecting Digest — <today's date>". Then post to my Slack
+> [#channel-or-DM] an executive summary message (totals, per-network counts, top
+> 3–5 threads as one-liners, plus any "X/LinkedIn thin today" note) with a link to
+> that Notion page at the top. If Notion is unavailable, fall back to posting the
+> full report as Slack threaded replies, then a Gmail draft. Never auto-post any
+> comment.
 
 Notes: Routines are a paid-plan feature (research preview). Each run is a fresh,
 stateless session — fine for a daily digest. Runs share your usage quota and may
@@ -217,4 +238,6 @@ the reliable choice.
 
 Everything here is a directive you can edit in place — change the networks, the
 search terms per network, the per-network mention rules, the taxonomy weights, the
-15-per-network cap, or the delivery target. No file other than this one to touch.
+15-per-network cap, or the delivery target (the Slack channel and the Notion
+"Signals about NFR" page ID both live in the delivery section above). No file other
+than this one to touch.
