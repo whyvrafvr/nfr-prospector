@@ -4,8 +4,9 @@ description: >-
   Daily prospecting for the NFR Management Framework with no code to run. When
   the user wants their morning prospecting digest, lead or signal listening,
   social selling for the NFR framework, or a scheduled "find me threads to engage"
-  run, dispatch one subagent per social network — Hacker News, Reddit, dev.to,
-  Lobsters, Stack Overflow, GitHub, Bluesky, X/Twitter, and LinkedIn — and have
+  run, dispatch one subagent per social network — by default Hacker News, dev.to,
+  Lobsters, Stack Overflow, and GitHub (Reddit, Bluesky, X/Twitter, and LinkedIn
+  are optional lanes, run only on request) — and have
   each find up to 15 conversations where teams are hitting non-functional-
   requirement pain (tech debt, outages, scalability, security, maintainability,
   Agile process gaps), then draft a value-first comment for each, merge everything
@@ -32,16 +33,33 @@ connected MCP connectors), judging relevance yourself, and writing the drafts.
 
 Dispatch **one subagent per network**, in parallel where the environment supports
 it (Cowork and Claude Code have subagents; plain Claude.ai does not — there, work
-the networks one at a time in a single pass). The networks:
+the networks one at a time in a single pass).
 
-`Hacker News` · `Reddit` · `dev.to` · `Lobsters` · `Stack Overflow` · `GitHub` ·
-`Bluesky` · `X/Twitter` · `LinkedIn`
+**Default networks (run these every time, including the scheduled digest):**
+
+`Hacker News` · `dev.to` · `Lobsters` · `Stack Overflow` · `GitHub`
+
+These five are the high-yield lanes: keyword-searchable, promo-tolerant enough to
+engage, and consistently productive. The daily run uses **only these** — it's
+faster and avoids dead lanes.
+
+**Optional lanes (run only when explicitly asked):**
+
+`Reddit` · `Bluesky` · `X/Twitter` · `LinkedIn`
+
+Skip these on the default/scheduled run. Add them when the user asks (e.g. "include
+Reddit and LinkedIn today"). Why they're opt-in: **Reddit** is blocked from the
+cloud/CLI environment (no verifiable results without an authenticated browser or a
+Reddit-API connector); **Bluesky** post text renders client-side and rarely
+surfaces in search; **X/Twitter** and **LinkedIn** are best-effort search-only and
+always `manual` (you post by hand) — valuable for social selling, but pointless on
+an unattended run. Recipes for all four are kept below for on-request use.
 
 Give each subagent the **same brief** (below), specialized with that network's
 search recipe. Each returns **up to 15** signals. The orchestrator then dedupes,
 ranks across all networks, assembles the report, posts a summary to Slack, and
-publishes the full report to Notion. Target
-yield is up to ~135 signals/day, but **quality beats volume** — a subagent that
+publishes the full report to Notion. Default-run yield is up to ~75 signals/day
+(all nine lanes ~135), but **quality beats volume** — a subagent that
 honestly finds 6 strong signals should return 6, not pad to 15.
 
 ## The signal taxonomy (how to judge relevance)
@@ -86,14 +104,18 @@ Each network subagent must:
 
 ## Network search recipes
 
+The first five are the **default** lanes; the last four are **optional** (run only
+on request — see "How it runs" above).
+
 - **Hacker News** — search `hn.algolia.com/?dateRange=pastWeek` (or web search
   `site:news.ycombinator.com`) for: non-functional requirements, technical debt,
   outage post-mortem, reliability SLO, "doesn't scale", definition of done.
   Etiquette: most promo-allergic — insight only, **mention = no**.
-- **Reddit** — search within r/ExperiencedDevs, r/devops, r/sre, r/agile,
-  r/softwarearchitecture, r/programming, r/scrum for the taxonomy terms. Many
-  subs ban self-promo — **mention = no/soft**, disclose if you mention anything
-  you made.
+- **Reddit** *(optional lane)* — search within r/ExperiencedDevs, r/devops, r/sre,
+  r/agile, r/softwarearchitecture, r/programming, r/scrum for the taxonomy terms.
+  Many subs ban self-promo — **mention = no/soft**, disclose if you mention
+  anything you made. Note: blocked from cloud/CLI — needs an authenticated browser
+  or a Reddit-API connector to return results.
 - **dev.to** — search dev.to (tags: architecture, devops, agile, testing) for
   recent posts/comments. More promo-tolerant — **mention = soft**.
 - **Lobsters** — search lobste.rs (tags: practices, devops, testing, security).
@@ -104,12 +126,13 @@ Each network subagent must:
 - **GitHub** — search issues and discussions for "non-functional requirements",
   "flaky tests", "technical debt", reliability. Technical perspective only;
   **mention = no**.
-- **Bluesky** — search bsky.app for technical debt, non-functional requirements,
-  reliability incident, scaling pain. Conversational — **mention = soft**.
-- **X/Twitter** — see the best-effort note below. Best-effort, search-only,
-  **mention = manual**.
-- **LinkedIn** — see the best-effort note below. Best-effort, search-only,
-  **mention = manual**.
+- **Bluesky** *(optional lane)* — search bsky.app for technical debt, non-functional
+  requirements, reliability incident, scaling pain. Conversational — **mention =
+  soft**. Note: post text renders client-side and rarely surfaces in search.
+- **X/Twitter** *(optional lane)* — see the best-effort note below. Best-effort,
+  search-only, **mention = manual**.
+- **LinkedIn** *(optional lane)* — see the best-effort note below. Best-effort,
+  search-only, **mention = manual**.
 
 ## Best-effort lanes: X/Twitter and LinkedIn — read before promising results
 
@@ -199,33 +222,44 @@ Set it up one of these ways, with schedule `0 8 * * *` and your timezone:
 - Or **claude.ai/code/routines** → create.
 - Or **`/schedule`** in the Claude Code CLI (creates a scheduled routine).
 
-**Important — routines can't see local files.** A cloud routine only clones the
-repositories you configure; it has no access to files on your laptop. Because this
-skill is directive-only, the simplest path is to **paste the routine prompt below
-directly into the routine** (or push this `SKILL.md` to a small GitHub repo and
-attach it to the routine). Make sure **both the Slack and Notion connectors are
-enabled** for the routine, name the channel or DM you want, and — since the
-routine can't read this file — include the **Notion page URL** for "Signals about
-NFR" in the prompt so the run knows where to publish the full report.
+**Recommended setup — attach this repo so the skill is the single source of truth.**
+A cloud routine clones the repositories you configure and can read files from that
+clone (it has no access to your laptop's local files). Attach the
+`trendev/nfr-prospector` GitHub repo to the routine and let the prompt say "read
+`.claude/skills/nfr-prospector/SKILL.md` and follow it exactly" — then editing this
+file and committing to `main` updates the scheduled run automatically, with nothing
+to change in the routine itself. Two more must-dos:
+
+- **Enable the Slack and Notion connectors AND pre-authorize their tools.** An
+  unattended run has nobody to click "allow," so every connector tool call will
+  otherwise block on a permission prompt. Set each connector's `permitted_tools`
+  (e.g. Slack: `slack_search_channels`, `slack_send_message`; Notion:
+  `notion-create-pages`, `notion-fetch`, `notion-search`). Native tools
+  (`Task`, `WebSearch`, `WebFetch`, `Read`, `Bash`) go in the session's
+  `allowed_tools`.
+- **Keep the Notion page URL in the prompt** (the routine can read SKILL.md, but
+  the prompt is the most reliable place for the "Signals about NFR" target).
 
 Ready-to-paste routine prompt:
 
-> You are running the NFR Prospector workflow. Dispatch one subagent per network
-> — Hacker News, Reddit, dev.to, Lobsters, Stack Overflow, GitHub, Bluesky,
-> X/Twitter, LinkedIn — each finding up to 15 current conversations where teams
-> are hitting non-functional-requirement pain (explicit NFR talk, reliability/
-> incidents, security, tech debt, performance/scalability, Agile process gaps,
-> maintainability, growth). For each, draft a value-first comment (3–6 sentences,
-> never lead with the framework, disclose affiliation, one link max; X and
-> LinkedIn are best-effort search-only and marked manual). Dedupe and rank across
-> all networks. Publish the full ranked report as a new Notion sub-page under
-> "Signals about NFR" (https://app.notion.com/p/38d1ee3b16d7805d9768ef25070b41fd),
-> titled "NFR Prospecting Digest — <today's date>". Then post to my Slack
-> [#channel-or-DM] an executive summary message (totals, per-network counts, top
-> 3–5 threads as one-liners, plus any "X/LinkedIn thin today" note) with a link to
-> that Notion page at the top. If Notion is unavailable, fall back to posting the
-> full report as Slack threaded replies, then a Gmail draft. Never auto-post any
-> comment.
+> You are running the NFR Prospector workflow for the trendev/nfr-prospector repo.
+> First read `.claude/skills/nfr-prospector/SKILL.md` and `CLAUDE.md` and follow
+> SKILL.md exactly. Dispatch one subagent per **default** network — Hacker News,
+> dev.to, Lobsters, Stack Overflow, GitHub — each finding up to 15 current
+> conversations where teams are hitting non-functional-requirement pain (explicit
+> NFR talk, reliability/incidents, security, tech debt, performance/scalability,
+> Agile process gaps, maintainability, growth). (Skip the optional lanes — Reddit,
+> Bluesky, X/Twitter, LinkedIn — unless this prompt says to include them.) For each,
+> draft a value-first comment (3–6 sentences, never lead with the framework,
+> disclose affiliation, one link max, per the skill's per-network etiquette). Dedupe
+> and rank across all networks. Publish the full ranked report as a new Notion
+> sub-page under "Signals about NFR"
+> (https://app.notion.com/p/38d1ee3b16d7805d9768ef25070b41fd), titled "NFR
+> Prospecting Digest — <today's date>". Then post to my Slack [#channel-or-DM] an
+> executive summary message (totals, per-network counts, top 3–5 threads as
+> one-liners, plus any caveats) with a link to that Notion page at the top. If
+> Notion is unavailable, fall back to posting the full report as Slack threaded
+> replies, then a Gmail draft. Never auto-post any comment.
 
 Notes: Routines are a paid-plan feature (research preview). Each run is a fresh,
 stateless session — fine for a daily digest. Runs share your usage quota and may
